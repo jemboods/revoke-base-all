@@ -1,0 +1,7 @@
+# privatekey.txt - HAPUS semua baris komentar ini, isi SATU private key
+# wallet yang mau dibersihkan. Boleh pakai awalan 0x, boleh tidak.
+#
+# PERINGATAN: file ini = kunci wallet kamu.
+# Isi hanya di HP sendiri. Jangan kirim file ini atau isinya ke siapa pun
+# lewat chat/email/cloud. Jangan screenshot.
+# Habis selesai revoke, boleh hapus isinya lagi biar aman.
