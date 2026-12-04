@@ -86,6 +86,7 @@ Jalankan lagi `bash run.sh`. Wallet yang berhasil harus tampil bersih: delegasi 
 ## Kalau ada masalah
 
 - **Saldo gas 0** — isi ETH Base dulu sedikit, revoke apa pun butuh gas.
+- **Di rencana tertulis "gas dibayar WALLET SENDIRI" padahal mau pakai sponsor** — mode sponsor tidak aktif: `sponsor.txt` belum diisi key yang valid, atau kamu masih pakai versi tool sebelum ada sponsor. Ambil versi terbaru (`git pull` / clone ulang), isi `sponsor.txt`, jalankan lagi. Tool versi terbaru juga berhenti sendiri sebelum eksekusi kalau pembayar gas saldonya 0, jadi tidak ada lagi gagal `insufficient funds` di tengah.
 - **Allowance tidak muncul padahal yakin ada** — sumber daftarnya Blockscout + scan log; RPC publik kadang menolak scan log lebar dan Blockscout bisa saja belum indeks. Coba jalankan lagi nanti, atau revoke manual lewat revoke.cash dengan wallet yang sama.
 - **Transaksi gagal** — biasanya gas/saldo; jalankan lagi dan baca pesan errornya.
 

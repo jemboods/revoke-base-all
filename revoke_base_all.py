@@ -479,6 +479,8 @@ def main():
         return
 
     sponsor_priv = sponsor_addr = None
+    if os.path.exists(os.path.join(BASE_DIR, 'sponsor.txt')) and not load_sponsor():
+        print('Info: sponsor.txt ada tapi belum diisi key valid - mode sponsor MATI.')
     raw_sponsor = load_sponsor()
     if raw_sponsor:
         sk = raw_sponsor[2:] if raw_sponsor.startswith('0x') else raw_sponsor
@@ -547,10 +549,35 @@ def main():
         gas_price = 10 ** 7
     est_gas = (100000 if delegate else 0) + 60000 * len(active)
     est_fee = est_gas * gas_price
+    payer_bal = None
+    if delegate:
+        payer = sponsor_addr if sponsor_addr else address
+        payer_bal = int(rpc.call('eth_getBalance', [payer, 'latest']), 16)
     print('\n--- RENCANA REVOKE ALL ---')
-    print(f'Delegasi 7702 : {"DICABUT" if delegate else "-"}' + (f' (gas dibayar sponsor {sponsor_addr})' if delegate and sponsor_addr else ''))
-    print(f'Allowance     : {len(active)} akan direvoke ke 0')
+    if delegate:
+        who = f'gas dibayar SPONSOR {sponsor_addr}' if sponsor_addr else 'gas dibayar WALLET SENDIRI'
+        print(f'Delegasi 7702 : DICABUT ({who})')
+    else:
+        print('Delegasi 7702 : -')
+    print(f'Allowance     : {len(active)} akan direvoke ke 0 (gas selalu dari wallet sendiri)')
     print(f'Estimasi fee  : ~{fmt_amount(est_fee, 18)} ETH (gas {est_gas} x {gas_price / 10**9:.4f} gwei, perkiraan kasar)')
+    delegasi_bisa = bool(delegate) and (payer_bal or 0) > 0
+    allowance_bisa = bool(active) and bal > 0
+    if delegate and not delegasi_bisa:
+        if sponsor_addr:
+            print('\nBERHENTI: saldo SPONSOR 0 - cabut delegasi pasti gagal (insufficient funds).')
+            print('Isi ETH Base ke wallet sponsor dulu, lalu jalankan lagi.')
+        else:
+            print('\nBERHENTI: saldo wallet 0 dan mode sponsor TIDAK aktif - cabut delegasi pasti gagal (insufficient funds).')
+            print('Pilih salah satu:')
+            print('  a) Isi sponsor.txt dengan private key wallet rescue yang ada ETH Base-nya, atau')
+            print('  b) Isi sedikit ETH Base ke wallet ini.')
+            print('Lalu jalankan lagi.')
+        if not allowance_bisa:
+            return
+        print('Delegasi diskip dulu - lanjut revoke allowance saja.')
+    if active and not allowance_bisa:
+        print('\nCATATAN: saldo wallet 0 - bagian allowance akan gagal, hanya delegasi yang dikerjakan.')
     try:
         go = input('Ketik REVOKE (huruf besar) untuk eksekusi semua: ').strip()
     except EOFError:
@@ -563,7 +590,9 @@ def main():
     ok = fail = 0
 
     # Eksekusi 1: cabut delegasi (tx tipe-4; self-sponsored atau dibayar sponsor)
-    if delegate:
+    if delegate and not delegasi_bisa:
+        print('  Delegasi: DISKIP (pembayar gas saldo 0).')
+    if delegate and delegasi_bisa:
         try:
             blk = rpc.call('eth_getBlockByNumber', ['latest', False])
             base_fee = int(blk['baseFeePerGas'], 16)

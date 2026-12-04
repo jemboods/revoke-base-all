@@ -136,6 +136,7 @@ bash run.sh
 ## Troubleshooting
 
 - **Saldo gas 0** — isi ETH Base dulu sedikit, revoke apa pun butuh gas.
+- **Di rencana tertulis "gas dibayar WALLET SENDIRI" padahal mau pakai sponsor** — mode sponsor tidak aktif: `sponsor.txt` belum diisi key valid, atau kamu masih pakai versi tool sebelum ada sponsor. Ambil versi terbaru (`git pull` / clone ulang), isi `sponsor.txt`, jalankan lagi. Versi terbaru berhenti sendiri sebelum eksekusi kalau pembayar gas saldonya 0.
 - **Allowance tidak muncul padahal yakin ada** — sumber daftarnya Blockscout + scan log; RPC publik kadang menolak scan log lebar dan Blockscout bisa saja belum indeks. Coba jalankan lagi nanti, atau revoke manual lewat revoke.cash dengan wallet yang sama.
 - **Transaksi gagal** — biasanya gas/saldo; jalankan lagi dan baca pesan errornya.
 - **Gagal konek ke RPC** — cek koneksi internet, jalankan lagi; tool otomatis mencoba RPC Base cadangan.
@@ -282,6 +283,7 @@ bash run.sh
 ## Troubleshooting
 
 - **Gas balance 0** — top up a little Base ETH first; every revoke needs gas.
+- **The plan says "gas paid by OWN WALLET" although you wanted a sponsor** — sponsor mode is not active: `sponsor.txt` has no valid key yet, or you're still on the pre-sponsor version of the tool. Get the latest version (`git pull` / re-clone), fill in `sponsor.txt`, run again. The latest version also stops before executing when the gas payer's balance is 0.
 - **An allowance you expect doesn't show up** — the list comes from Blockscout + a log scan; public RPCs sometimes reject wide log scans and Blockscout may not have indexed it yet. Try again later, or revoke manually via revoke.cash with the same wallet.
 - **Transaction fails** — usually gas/balance; run again and read the error message.
 - **Cannot connect to the RPC** — check your internet connection and run again; the tool automatically tries a fallback Base RPC.
