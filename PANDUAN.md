@@ -7,6 +7,8 @@ Satu tool simpel khusus **Base (chainId 8453)** untuk **satu wallet**, sekali ja
 
 Tanpa library tambahan — cukup Python bawaan Termux. Chain dan RPC sudah tertanam di script, tidak ada file config chain. Kamu cuma isi private key, jalanin, ketik `REVOKE`.
 
+**Mode sponsor (opsional):** kalau wallet yang mau dibersihkan saldonya 0, cabut delegasinya bisa dibayari wallet rescue lain. Isi `sponsor.txt` dengan private key wallet sponsor yang ada ETH Base-nya — wallet utama cukup tanda tangan, saldo 0 pun delegasinya bisa bersih. Allowance tidak ikut disponsori (revoke `approve` memang harus dari wallet pemilik dan bayar gas sendiri), jadi untuk allowance wallet utama tetap butuh sedikit ETH.
+
 ---
 
 ## Yang dibutuhkan
@@ -63,6 +65,8 @@ Hapus baris komentarnya, isi **satu** private key wallet yang mau dibersihkan. S
 
 ## Langkah 5 — Jalankan
 
+Opsional dulu: kalau mau pakai mode sponsor buat cabut delegasi, isi `sponsor.txt` (`nano sponsor.txt`) dengan private key wallet rescue. Kosongkan saja kalau tidak pakai.
+
 ```
 bash run.sh
 ```
@@ -89,4 +93,4 @@ Jalankan lagi `bash run.sh`. Wallet yang berhasil harus tampil bersih: delegasi 
 
 - Khusus Base dan khusus satu wallet (baris key pertama di `privatekey.txt`).
 - Allowance yang dicari: ERC-20 saja (bukan approval NFT / Permit2). Scan log menjangkau 100.000 blok ke belakang; approval yang jauh lebih tua mengandalkan data Blockscout.
-- Cabut delegasi bersifat self-sponsored — tidak ada sponsor gas.
+- Cabut delegasi bisa self-sponsored atau dibayari wallet sponsor milikmu sendiri (`sponsor.txt`); tidak ada paymaster pihak ketiga.

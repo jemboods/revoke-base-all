@@ -8,6 +8,10 @@ Satu tool simpel khusus Base (chainId 8453) untuk SATU wallet:
 Sekali jalan, satu konfirmasi: ketik REVOKE, semua dieksekusi berurutan.
 
 Private key dibaca dari privatekey.txt (baris key pertama yang valid).
+MODE SPONSOR: kalau ada file sponsor.txt berisi private key wallet lain
+(wallet rescue), cabut delegasinya dibayari sponsor itu - wallet utama
+cukup tanda tangan authorization, saldo 0 pun bisa bersih delegasinya.
+Allowance tetap dibayar wallet utama sendiri (approve harus dari pemilik).
 RPC Base sudah tertanam di dalam script (publicnode / mainnet.base.org).
 Daftar allowance dicari lewat Blockscout API + scan log Approval,
 lalu SETIAP kandidat diverifikasi on-chain (eth_call allowance())
@@ -349,6 +353,18 @@ def load_privkey():
     return None
 
 
+def load_sponsor():
+    """sponsor.txt (opsional): private key wallet rescue yang bayar gas cabut delegasi."""
+    path = os.path.join(BASE_DIR, 'sponsor.txt')
+    if not os.path.exists(path):
+        return None
+    for line in open(path, encoding='utf-8'):
+        line = line.strip()
+        if line and not line.startswith('#'):
+            return line
+    return None
+
+
 def find_rpc():
     for url in RPC_URLS:
         rpc = Rpc(url)
@@ -462,6 +478,23 @@ def main():
         print('Private key di privatekey.txt tidak valid.')
         return
 
+    sponsor_priv = sponsor_addr = None
+    raw_sponsor = load_sponsor()
+    if raw_sponsor:
+        sk = raw_sponsor[2:] if raw_sponsor.startswith('0x') else raw_sponsor
+        try:
+            sp = bytes.fromhex(sk)
+            assert len(sp) == 32
+            sponsor_priv, sponsor_addr = sp, privkey_to_address(sp)
+            if sponsor_addr.lower() == address.lower():
+                sponsor_priv = sponsor_addr = None
+                print('sponsor.txt isinya wallet yang sama - mode sponsor dimatikan (self-sponsored).')
+            else:
+                print(f'Wallet sponsor (rescue): {sponsor_addr} - dia yang bayar gas cabut delegasi.')
+        except Exception:
+            print('sponsor.txt ada tapi key-nya tidak valid - mode sponsor dimatikan.')
+            sponsor_priv = sponsor_addr = None
+
     print('Mencari RPC Base yang hidup...')
     rpc, rpc_url = find_rpc()
     if rpc is None:
@@ -503,6 +536,10 @@ def main():
         print('\nWallet sudah bersih: tidak ada delegasi, tidak ada allowance aktif. Selesai.')
         return
 
+    if sponsor_addr:
+        sbal = int(rpc.call('eth_getBalance', [sponsor_addr, 'latest']), 16)
+        print(f'Saldo sponsor: {fmt_amount(sbal, 18)} ETH Base' + (' - SPONSOR KOSONG, cabut delegasi akan gagal.' if sbal == 0 else ''))
+
     # ---- Estimasi fee
     try:
         gas_price = int(rpc.call('eth_gasPrice', []), 16)
@@ -511,7 +548,7 @@ def main():
     est_gas = (100000 if delegate else 0) + 60000 * len(active)
     est_fee = est_gas * gas_price
     print('\n--- RENCANA REVOKE ALL ---')
-    print(f'Delegasi 7702 : {"DICABUT" if delegate else "-"}')
+    print(f'Delegasi 7702 : {"DICABUT" if delegate else "-"}' + (f' (gas dibayar sponsor {sponsor_addr})' if delegate and sponsor_addr else ''))
     print(f'Allowance     : {len(active)} akan direvoke ke 0')
     print(f'Estimasi fee  : ~{fmt_amount(est_fee, 18)} ETH (gas {est_gas} x {gas_price / 10**9:.4f} gwei, perkiraan kasar)')
     try:
@@ -525,7 +562,7 @@ def main():
     nonce = int(rpc.call('eth_getTransactionCount', [address, 'latest']), 16)
     ok = fail = 0
 
-    # Eksekusi 1: cabut delegasi (tx tipe-4, self-sponsored)
+    # Eksekusi 1: cabut delegasi (tx tipe-4; self-sponsored atau dibayar sponsor)
     if delegate:
         try:
             blk = rpc.call('eth_getBlockByNumber', ['latest', False])
@@ -535,8 +572,16 @@ def main():
             except Exception:
                 prio = gas_price
             max_fee = base_fee * 2 + prio
-            auth, _ = sign_authorization(priv, CHAIN_ID, ZERO_ADDR, nonce + 1)
-            raw, _ = sign_type4_tx(priv, CHAIN_ID, nonce, prio, max_fee, 100000, address, [auth])
+            if sponsor_priv:
+                # Sponsor: authorization ditandatangani pemilik dengan nonce akunnya
+                # SAAT INI; tx dikirim + dibayar sponsor dengan nonce sponsor sendiri.
+                auth, _ = sign_authorization(priv, CHAIN_ID, ZERO_ADDR, nonce)
+                s_nonce = int(rpc.call('eth_getTransactionCount', [sponsor_addr, 'latest']), 16)
+                raw, _ = sign_type4_tx(sponsor_priv, CHAIN_ID, s_nonce, prio, max_fee, 100000, address, [auth])
+            else:
+                # Self-sponsored: authority == sender, nonce authorization = nonce tx + 1
+                auth, _ = sign_authorization(priv, CHAIN_ID, ZERO_ADDR, nonce + 1)
+                raw, _ = sign_type4_tx(priv, CHAIN_ID, nonce, prio, max_fee, 100000, address, [auth])
             txh = rpc.call('eth_sendRawTransaction', [raw])
             print(f'  Delegasi: tx {txh} (menunggu...)')
             if wait_receipt(rpc, txh) == 1 and get_delegation(rpc, address) is None:

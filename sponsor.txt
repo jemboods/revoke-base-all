@@ -1,0 +1,11 @@
+# sponsor.txt - OPSIONAL. Boleh dikosongkan / dihapus kalau tidak pakai sponsor.
+#
+# Kalau file ini diisi SATU private key wallet LAIN (wallet rescue yang
+# ada ETH Base-nya), maka gas CABUT DELEGASI dibayar wallet sponsor itu.
+# Wallet utama cukup tanda tangan - saldo 0 pun delegasinya bisa bersih.
+#
+# Allowance TIDAK ikut disponsori: revoke approve tetap dari wallet utama
+# dan bayar gas sendiri (memang begitu aturan approve di ERC-20).
+#
+# PERINGATAN: file ini = kunci wallet sponsor. Isi hanya di HP sendiri.
+# Jangan kirim ke siapa pun lewat chat/email/cloud. Jangan screenshot.

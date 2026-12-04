@@ -11,6 +11,7 @@ Satu tool simpel khusus **Base (chainId 8453)** untuk **satu wallet**, jalan di 
 
 - **Tanpa library tambahan** — Python standard library saja (keccak-256, ECDSA secp256k1, RLP, tanda tangan transaksi ditulis sendiri di dalam script), jadi **tidak perlu `pip install` apa pun**
 - **Tanpa config chain** — Base dan RPC-nya sudah tertanam di script; kamu cuma isi private key di `privatekey.txt`
+- **Mode sponsor (opsional)** — cabut delegasi bisa dibayari wallet rescue lain lewat `sponsor.txt`: wallet utama cukup tanda tangan, saldo 0 pun delegasinya bisa bersih (allowance tetap bayar gas sendiri, memang begitu aturan `approve`)
 - **Aman** — tidak ada transaksi sebelum kamu ketik `REVOKE`; daftar allowance dicari lewat Blockscout + scan log Approval, lalu **setiap kandidat diverifikasi on-chain** (`allowance()`) sebelum direvoke; setiap transaksi diverifikasi ulang setelah terkonfirmasi
 - **Fee receh** — gas Base sangat murah: cabut delegasi ≈ 0.0000006 ETH, tiap revoke allowance ≈ 0.0000004 ETH (tergantung harga gas saat eksekusi)
 
@@ -95,9 +96,17 @@ Hapus baris komentarnya, lalu isi **satu** private key wallet yang mau dibersihk
 
 ### 7. Pastikan ada ETH Base buat gas
 
-Saldo wallet harus ada sedikit ETH di Base, kalau 0 semua revoke akan gagal. Fee-nya sangat murah — isi 0.001 ETH saja sudah cukup buat puluhan revoke.
+Saldo wallet harus ada sedikit ETH di Base buat revoke allowance — fee-nya sangat murah, isi 0.001 ETH saja sudah cukup buat puluhan revoke. Khusus cabut delegasi, langkah ini bisa dilewati kalau kamu pakai mode sponsor (langkah 8).
 
-### 8. Jalankan
+### 8. (Opsional) Isi `sponsor.txt` — wallet rescue bayar cabut delegasi
+
+```
+nano sponsor.txt
+```
+
+Isi satu private key wallet LAIN yang ada ETH Base-nya. Kalau file ini terisi, gas cabut delegasi dibayar wallet sponsor itu; wallet utama saldo 0 pun bisa bersih delegasinya. Kosongkan / abaikan file ini kalau tidak pakai sponsor.
+
+### 9. Jalankan
 
 ```
 bash run.sh
@@ -118,6 +127,7 @@ bash run.sh
 |---|---|
 | `revoke_base_all.py` | Script utama (satu file, tanpa dependensi) |
 | `privatekey.txt` | Private key kamu (template — isi sendiri di HP) |
+| `sponsor.txt` | (Opsional) Private key wallet rescue yang bayar gas cabut delegasi |
 | `install.sh` | Install Python + selftest, sekali jalan |
 | `run.sh` | Jalanin tool |
 | `PANDUAN.md` | Panduan lengkap (termasuk troubleshooting) |
@@ -134,7 +144,7 @@ bash run.sh
 
 - Khusus Base dan khusus satu wallet (baris key pertama di `privatekey.txt`).
 - Allowance yang dicari: ERC-20 saja (bukan approval NFT / Permit2). Scan log menjangkau 100.000 blok ke belakang; approval yang jauh lebih tua mengandalkan data Blockscout.
-- Cabut delegasi bersifat self-sponsored — tidak ada sponsor gas / paymaster.
+- Cabut delegasi bisa self-sponsored (bayar sendiri) atau dibayari wallet sponsor milikmu sendiri lewat `sponsor.txt` — tidak ada paymaster pihak ketiga.
 
 ---
 
@@ -147,6 +157,7 @@ One simple tool for **Base (chainId 8453)** and **one wallet**, running in **Ter
 
 - **Zero dependencies** — Python standard library only (keccak-256, ECDSA secp256k1, RLP, and transaction signing are implemented inside the script), so **no `pip install` needed**
 - **No chain config** — Base and its RPCs are baked into the script; you only fill in your private key in `privatekey.txt`
+- **Sponsor mode (optional)** — the delegation revoke can be paid for by a separate rescue wallet via `sponsor.txt`: the main wallet only signs, so its delegation can be cleaned even with a 0 balance (allowances still pay their own gas — that's how `approve` works)
 - **Safe** — no transaction is sent before you type `REVOKE`; allowances are discovered via Blockscout + an Approval log scan, then **every candidate is verified on-chain** (`allowance()`) before being revoked; every transaction is re-verified after confirmation
 - **Tiny fees** — Base gas is very cheap: a delegation revoke costs ≈ 0.0000006 ETH, each allowance revoke ≈ 0.0000004 ETH (depending on gas prices at execution time)
 
@@ -231,9 +242,17 @@ Delete the comment lines, then put the **one** private key of the wallet you wan
 
 ### 7. Make sure the wallet has Base ETH for gas
 
-The wallet needs a little ETH on Base; with a 0 balance every revoke will fail. Fees are tiny — 0.001 ETH is enough for dozens of revokes.
+The wallet needs a little ETH on Base for the allowance revokes — fees are tiny, 0.001 ETH is enough for dozens of revokes. For the delegation revoke alone, you can skip this if you use sponsor mode (step 8).
 
-### 8. Run it
+### 8. (Optional) Fill in `sponsor.txt` — a rescue wallet pays for the delegation revoke
+
+```
+nano sponsor.txt
+```
+
+Put one private key of a DIFFERENT wallet that holds Base ETH. If this file is filled in, that sponsor wallet pays the gas for the delegation revoke; the main wallet's delegation can be cleaned even with a 0 balance. Leave the file empty / ignore it if you don't use a sponsor.
+
+### 9. Run it
 
 ```
 bash run.sh
@@ -254,6 +273,7 @@ bash run.sh
 |---|---|
 | `revoke_base_all.py` | Main script (single file, no dependencies) |
 | `privatekey.txt` | Your private key (template — fill it in on your phone) |
+| `sponsor.txt` | (Optional) Private key of the rescue wallet paying for the delegation revoke |
 | `install.sh` | Installs Python + runs the selftest, one time |
 | `run.sh` | Runs the tool |
 | `PANDUAN.md` | Full guide (including troubleshooting) |
@@ -270,4 +290,4 @@ bash run.sh
 
 - Base only, one wallet only (the first key line in `privatekey.txt`).
 - Allowances covered: ERC-20 only (not NFT approvals / Permit2). The log scan reaches back 100,000 blocks; older approvals rely on Blockscout data.
-- The delegation revoke is self-sponsored — no gas sponsor / paymaster.
+- The delegation revoke is either self-sponsored (pay yourself) or paid by your own sponsor wallet via `sponsor.txt` — there is no third-party paymaster.
