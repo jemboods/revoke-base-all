@@ -413,7 +413,7 @@ async function signAuthorization(nonce){
   try { res = await p.request({method: "wallet_signAuthorization", params: [arg]}); }
   catch(e1){
     try { res = await p.request({method: "wallet_signAuthorization", params: arg}); }
-    catch(e2){ throw new Error("Wallet ini tidak mendukung wallet_signAuthorization (" + (e1.message || e1) + "). Coba wallet lain (Rabby / MetaMask terbaru), fitur revoke bawaan wallet, atau versi Termux."); }
+    catch(e2){ const err = new Error("Wallet ini tidak mendukung wallet_signAuthorization (" + (e1.message || e1) + ")."); err.code = "NO_SIGN_AUTH"; throw err; }
   }
   const a = Array.isArray(res) ? res[0] : res;
   return { chainId: a.chainId || CHAIN_HEX, address: a.address || ZERO, nonce: a.nonce,
@@ -428,14 +428,24 @@ async function revokeSelf(){
   try {
     const nonce = Number(await rpcRead("eth_getTransactionCount", [account, "latest"]));
     // Self-sponsored: nonce authorization = nonce akun + 1 (nonce tx yang akan jalan)
-    const auth = await signAuthorization(nonce + 1);
-    log("Authorization ditandatangani. Mengirim transaksi tipe-4…", "inf");
+    let auth;
+    try {
+      auth = await signAuthorization(nonce + 1);
+      log("Authorization ditandatangani. Mengirim transaksi tipe-4…", "inf");
+    } catch(e) {
+      if (e.code !== "NO_SIGN_AUTH") throw e;
+      log("wallet_signAuthorization tidak didukung — coba cara cadangan: authorizationList tanpa tanda tangan (diisi wallet sendiri).", "inf");
+      auth = {chainId: CHAIN_HEX, address: ZERO, nonce: "0x" + (nonce + 1).toString(16)};
+    }
     const txh = await sendType4(account, auth);
     log("Tx terkirim: " + txh, "inf");
     if (await waitReceipt(txh)){ log("Transaksi sukses. Mengecek ulang…", "ok"); }
     await refreshStatus();
     if (!delegate) log("Delegasi berhasil dicabut. Wallet polos lagi.", "ok");
-  } catch(e){ log("Cabut delegasi gagal: " + (e.message || e), "err"); }
+  } catch(e){
+    log("Cabut delegasi gagal: " + (e.message || e), "err");
+    log("Kalau wallet kamu Bitget/OKX/TokenPocket: tanda tangan authorization 7702 dari dApp memang belum didukung di sana. Pilihan yang jalan: (1) buka halaman ini di Rabby atau MetaMask versi terbaru, (2) pakai fitur bawaan wallet untuk mematikan smart account, atau (3) pakai versi Termux mode sponsor (sudah teruji simulasi).", "inf");
+  }
 }
 async function sponsorStep1(){
   try {
@@ -446,7 +456,10 @@ async function sponsorStep1(){
     $("sponsorHint").classList.remove("hidden");
     $("sponsorHint").innerHTML = "Authorization tersimpan untuk wallet <b>" + short(account) + "</b> (nonce " + nonce + "). Sekarang <b>ganti akun aktif di wallet kamu ke wallet rescue</b> — tombol langkah 2 akan mengirim transaksinya dari akun itu. Jangan lakukan transaksi apa pun dari wallet ini dulu (nonce-nya akan berubah dan authorization jadi tidak valid).";
     log("Langkah 1 selesai: authorization ditandatangani (nonce " + nonce + "). Ganti akun ke wallet rescue untuk langkah 2.", "ok");
-  } catch(e){ log("Langkah 1 gagal: " + (e.message || e), "err"); }
+  } catch(e){
+    log("Langkah 1 gagal: " + (e.message || e), "err");
+    if (e.code === "NO_SIGN_AUTH") log("Mode sponsor web butuh wallet yang mendukung wallet_signAuthorization (mis. Rabby / MetaMask terbaru). Di wallet ini, pakai versi Termux mode sponsor saja.", "inf");
+  }
 }
 function checkSponsorStep(){
   if (signedAuth && account && delegate === null) { /* status berubah */ }
