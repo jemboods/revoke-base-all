@@ -93,6 +93,7 @@
         <select id="selSponsor"></select>
       </div>
     </div>
+    <p class="note hidden" id="sponsorPickNote"></p>
     <p class="note hidden" id="activeNote"></p>
   </div>
 
@@ -254,6 +255,13 @@ function fillPickers(){
   }
   ownerAddr = selO.value || null;
   sponsorAddr = selS.value || null;
+  if (ownerAddr && sponsorAddr && sameAddr(ownerAddr, sponsorAddr)){ selS.value = ""; sponsorAddr = null; }
+  selS.disabled = permitted.length < 2;
+  const spn = $("sponsorPickNote");
+  if (permitted.length < 2 && permitted.length > 0){
+    spn.classList.remove("hidden");
+    spn.innerHTML = "Baru <b>1 akun</b> yang terizinkan ke halaman ini, jadi pilihan sponsor masih kosong. Klik <b>Izinkan akun lain</b> lalu izinkan akun rescue-nya. Kalau tetap tidak muncul juga, berarti aplikasi wallet kamu hanya menampilkan akun yang sedang aktif ke situs web — mode sponsor web memang tidak bisa dipakai di wallet itu; pakai versi Termux mode sponsor.";
+  } else spn.classList.add("hidden");
   $("accountPickers").classList.toggle("hidden", permitted.length === 0);
   $("btnMoreAccounts").classList.toggle("hidden", permitted.length === 0);
   updateActiveNote();
