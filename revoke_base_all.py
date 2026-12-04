@@ -338,6 +338,8 @@ CHAIN_ID = 8453
 RPC_URLS = ['https://base-rpc.publicnode.com', 'https://mainnet.base.org']
 APPROVAL_TOPIC = '0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925'
 SCAN_BLOCKS = 100000
+# Daftar RPC Base dari Chainlist (chainlist.org, chainId 8453) - khusus scan log.
+SCAN_RPC_URLS = ['https://base.rpc.blxrbdn.com', 'https://8453.rpc.thirdweb.com', 'https://api-base-mainnet-archive.n.dwellir.com/2ccf18bf-2916-4198-8856-42172854353c', 'https://api.blockvectra.com/v1/base_mainnet/public', 'https://api.zan.top/base-mainnet', 'https://base-mainnet.gateway.tatum.io', 'https://base-mainnet.public.blastapi.io', 'https://base-public.nodies.app', 'https://base-rpc.blockreq.com/v1/rpc/public', 'https://base-rpc.publicnode.com', 'https://base.api.onfinality.io/public', 'https://base.api.pocket.network', 'https://base.daybreak-rpc.network', 'https://base.drpc.org', 'https://base.gateway.tenderly.co', 'https://base.meowrpc.com', 'https://base.public.blockpi.network/v1/rpc/public', 'https://base.rpc.sentio.xyz', 'https://developer-access-mainnet.base.org', 'https://gateway.tenderly.co/public/base', 'https://lb.routeme.sh/rpc/evm/8453', 'https://li-fi-base.intustechno.workers.dev/rpc', 'https://mainnet.base.org', 'https://public.1rpc.io/base', 'https://rpc-base.blockmachine.io', 'https://rpc.baseazul.dev', 'https://rpc.degenprotocol.io/base', 'https://rpc.driftguard.live/base', 'https://rpc.hostdefi.com/api/rpc/base', 'https://rpc.nodeflare.app/base/public', 'https://rpc.numa.network/base', 'https://rpc.owlracle.info/base/70d38ce1826c4a60bb2a8e05a6c8b20f', 'https://rpc.satelink.network/rpc/base', 'https://rpc.swiftnodes.io/rpc/base', 'https://rpcfree.com/base-rpc', 'https://xrpc.cl/base']
 
 
 def load_privkey():
@@ -402,6 +404,22 @@ def blockscout_candidates(address):
     return out
 
 
+def _quick_rpc(url):
+    """Client RPC sekali-coba timeout pendek, khusus buat coba-coba scan."""
+    class Q:
+        def __init__(self, u):
+            self.url = u
+        def call(self, method, params):
+            body = json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': method, 'params': params}).encode()
+            req = urllib.request.Request(self.url, data=body, headers={'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0'})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                out = json.loads(resp.read().decode())
+            if 'error' in out and out['error']:
+                raise RuntimeError(str(out['error'].get('message', out['error'])))
+            return out['result']
+    return Q(url)
+
+
 def _scan_one(rpc, address, chunk):
     out = set()
     head = int(rpc.call('eth_blockNumber', []), 16)
@@ -421,16 +439,55 @@ def _scan_one(rpc, address, chunk):
     return out
 
 
+def _scan_via(url, address):
+    """Coba scan lewat satu RPC dengan chunk menurun. Return (set, status)."""
+    rpc = _quick_rpc(url)
+    for chunk in (10000, 2000, 500):
+        try:
+            return _scan_one(rpc, address, chunk), f'OK chunk {chunk}'
+        except Exception as e:
+            msg = str(e).lower()
+            if 'specify an address' in msg or 'invalid params' in msg:
+                return None, 'ditolak permanen'
+            last = str(e)[:50]
+    return None, f'gagal ({last})'
+
+
+def _chainlist_fresh_urls():
+    """Ambil daftar RPC Base terbaru dari chainlist.org (fallback terakhir)."""
+    try:
+        req = urllib.request.Request('https://chainlist.org/rpcs.json', headers={'User-Agent': 'Mozilla/5.0'})
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            data = json.loads(resp.read().decode())
+        for chain in data:
+            if chain.get('chainId') == CHAIN_ID:
+                out = []
+                for r in chain.get('rpc', []):
+                    u = (r.get('url') or '').rstrip('/')
+                    if u.startswith('https://') and '${' not in u and u not in SCAN_RPC_URLS:
+                        out.append(u)
+                return out
+    except Exception:
+        pass
+    return []
+
+
 def logscan_candidates(rpc, address):
-    """Scan event Approval 100rb blok ke belakang. Coba semua RPC bawaan."""
-    for url in RPC_URLS:
-        r = rpc if rpc.url == url else Rpc(url)
-        for chunk in (10000, 2000):
-            try:
-                return _scan_one(r, address, chunk)
-            except Exception:
-                continue
-    print('  Scan log diblokir semua RPC publik - kandidat dari Blockscout saja.')
+    """Scan event Approval 100rb blok ke belakang, rotasi RPC Chainlist."""
+    tried = 0
+    for url in SCAN_RPC_URLS:
+        tried += 1
+        res, status = _scan_via(url, address)
+        if res is not None:
+            print(f'  Scan log berhasil lewat {url} ({status}), {len(res)} kandidat mentah.')
+            return res
+    print(f'  {tried} RPC Chainlist gagal scan - coba daftar segar dari chainlist.org...')
+    for url in _chainlist_fresh_urls()[:15]:
+        res, status = _scan_via(url, address)
+        if res is not None:
+            print(f'  Scan log berhasil lewat {url} ({status}), {len(res)} kandidat mentah.')
+            return res
+    print('  Semua RPC menolak scan log lebar - kandidat dari Blockscout saja.')
     return set()
 
 

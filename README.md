@@ -17,6 +17,10 @@ Satu tool simpel khusus **Base (chainId 8453)** untuk **satu wallet**, jalan di 
 
 > Tool ini menggabungkan dua hal yang berbeda: delegasi EIP-7702 dan allowance ERC-20 — keduanya dibersihkan dalam satu kali jalan.
 
+## Versi Web (tanpa install, tanpa clone)
+
+Buka **[jemboods.github.io/revoke-base-all](https://jemboods.github.io/revoke-base-all/)** dari browser wallet kamu (MetaMask / Rabby / Coinbase Wallet), konek wallet, lalu cabut delegasi + revoke allowance dari situ. Tidak pernah meminta private key — semua tanda tangan di wallet kamu. Versi Termux di bawah tetap ada buat yang lebih nyaman pakai script (atau wallet-nya belum mendukung tanda tangan authorization 7702 di web).
+
 ## Cara Install di Termux
 
 ### 1. Install Termux
@@ -163,6 +167,10 @@ One simple tool for **Base (chainId 8453)** and **one wallet**, running in **Ter
 - **Tiny fees** — Base gas is very cheap: a delegation revoke costs ≈ 0.0000006 ETH, each allowance revoke ≈ 0.0000004 ETH (depending on gas prices at execution time)
 
 > This tool combines two different things — an EIP-7702 delegation and ERC-20 allowances — and cleans both in one run.
+
+## Web version (no install, no clone)
+
+Open **[jemboods.github.io/revoke-base-all](https://jemboods.github.io/revoke-base-all/)** in your wallet's browser (MetaMask / Rabby / Coinbase Wallet), connect your wallet, then revoke the delegation + allowances right there. It never asks for a private key — every signature happens in your wallet. The Termux version below remains for those who prefer a script (or whose wallet doesn't support 7702 authorization signing on the web yet).
 
 ## Installation in Termux
 

@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Revoke Base — Bersihkan Delegasi 7702 &amp; Allowance</title>
+<meta name="description" content="Tool web gratis untuk mencabut delegasi EIP-7702 dan revoke allowance ERC-20 di Base. Konek wallet, cek, cabut. Tanpa private key, semua tanda tangan di wallet kamu.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#060A13; --panel:#0C1424; --panel2:#0A1120; --line:#1D2B47;
+    --txt:#E9EFFA; --mut:#8CA1C6; --blue:#0052FF; --blue2:#4D8DFF;
+    --red:#FF5C7A; --green:#2FD68F; --amber:#FFB84D;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  body{background:var(--ink); color:var(--txt); font-family:Inter,system-ui,sans-serif; font-size:15px; line-height:1.55; padding:0 16px 64px}
+  .wrap{max-width:880px; margin:0 auto}
+  header{display:flex; align-items:center; justify-content:space-between; padding:20px 0 8px; gap:12px; flex-wrap:wrap}
+  .wordmark{font-family:"Space Grotesk",sans-serif; font-weight:700; font-size:20px; letter-spacing:.04em}
+  .wordmark span{color:var(--blue2)}
+  .netbadge{font-family:"JetBrains Mono",monospace; font-size:12px; color:var(--mut); border:1px solid var(--line); border-radius:999px; padding:4px 12px}
+  .netbadge b{color:var(--green); font-weight:600}
+  .netbadge.warn b{color:var(--amber)}
+  h1{font-family:"Space Grotesk",sans-serif; font-size:30px; line-height:1.2; margin:18px 0 6px}
+  .sub{color:var(--mut); max-width:640px}
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:20px; margin-top:18px}
+  .panel h2{font-family:"Space Grotesk",sans-serif; font-size:17px; margin-bottom:8px}
+  .panel p.desc{color:var(--mut); font-size:14px; margin-bottom:12px}
+  button{font-family:Inter,sans-serif; font-weight:600; font-size:14px; border-radius:10px; border:1px solid transparent; padding:11px 18px; cursor:pointer; transition:opacity .15s}
+  button:disabled{opacity:.45; cursor:not-allowed}
+  .btn-primary{background:var(--blue); color:#fff}
+  .btn-ghost{background:transparent; color:var(--txt); border-color:var(--line)}
+  .btn-danger{background:transparent; color:var(--red); border-color:var(--red)}
+  .btn-small{padding:7px 13px; font-size:13px}
+  .mono{font-family:"JetBrains Mono",monospace; font-size:13px; word-break:break-all}
+  .muted{color:var(--mut)}
+  /* Kartu status delegasi — elemen paling menonjol di halaman */
+  .status-card{border-radius:16px; padding:26px; margin-top:22px; border:1px solid var(--line); background:linear-gradient(135deg,#0C1B3D 0%, var(--panel) 55%)}
+  .status-label{font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--mut)}
+  .status-big{font-family:"Space Grotesk",sans-serif; font-weight:700; font-size:clamp(34px,7vw,52px); line-height:1.05; margin:6px 0 8px}
+  .status-big.bad{color:var(--red)} .status-big.good{color:var(--green)} .status-big.idle{color:var(--txt)}
+  .kv{display:grid; grid-template-columns:110px 1fr; gap:4px 14px; margin-top:10px; font-size:14px}
+  .kv dt{color:var(--mut)} .kv dd{font-family:"JetBrains Mono",monospace; font-size:13px; word-break:break-all}
+  table{width:100%; border-collapse:collapse; font-size:14px}
+  th{ text-align:left; color:var(--mut); font-weight:500; font-size:12px; letter-spacing:.08em; text-transform:uppercase; padding:8px 6px; border-bottom:1px solid var(--line)}
+  td{padding:10px 6px; border-bottom:1px solid var(--line); vertical-align:top}
+  tr:last-child td{border-bottom:none}
+  .row-actions{text-align:right; white-space:nowrap}
+  #log{background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:14px 16px; font-family:"JetBrains Mono",monospace; font-size:12.5px; line-height:1.7; height:180px; overflow-y:auto; white-space:pre-wrap; word-break:break-word}
+  #log .ok{color:var(--green)} #log .err{color:var(--red)} #log .inf{color:var(--blue2)}
+  .hidden{display:none !important}
+  .flex{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+  .note{font-size:13px; color:var(--mut); margin-top:10px}
+  .note b{color:var(--amber); font-weight:600}
+  footer{margin-top:34px; color:var(--mut); font-size:13px; text-align:center}
+  footer a{color:var(--blue2); text-decoration:none}
+  .step{display:flex; gap:12px; margin-top:12px}
+  .step-num{flex:0 0 26px; height:26px; border-radius:50%; border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-family:"JetBrains Mono",monospace; font-size:13px; color:var(--blue2)}
+  .step-body{flex:1}
+  .step-body .t{font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="wordmark">REVOKE<span>·</span>BASE</div>
+    <div class="netbadge" id="netBadge">jaringan: <b>belum konek</b></div>
+  </header>
+
+  <h1>Bersihkan wallet Base kamu.</h1>
+  <p class="sub">Cabut delegasi EIP-7702 dan revoke semua allowance token ERC-20 yang masih aktif — langsung dari browser, tanda tangan selalu di wallet kamu. Halaman ini tidak pernah meminta private key atau seed phrase.</p>
+
+  <div class="panel">
+    <h2>1. Konek wallet</h2>
+    <p class="desc">Pakai wallet browser / ekstensi (MetaMask, Rabby, Coinbase Wallet, OKX) atau buka halaman ini dari browser di dalam aplikasi wallet kamu.</p>
+    <div class="flex">
+      <button class="btn-primary" id="btnConnect">Konek wallet</button>
+      <button class="btn-ghost hidden" id="btnSwitch">Pindah ke jaringan Base</button>
+      <span class="mono muted" id="addrLabel"></span>
+    </div>
+    <p class="note hidden" id="noWalletNote"><b>Wallet tidak terdeteksi.</b> Buka halaman ini dari browser di dalam aplikasi wallet (MetaMask / Rabby / Coinbase Wallet), atau install ekstensi wallet di browser desktop.</p>
+  </div>
+
+  <div class="status-card hidden" id="statusCard">
+    <div class="status-label">Status delegasi EIP-7702</div>
+    <div class="status-big idle" id="statusBig">—</div>
+    <dl class="kv">
+      <dt>Wallet</dt><dd id="kvAddr">—</dd>
+      <dt>Delegate</dt><dd id="kvDelegate">—</dd>
+      <dt>Saldo</dt><dd id="kvBalance">—</dd>
+    </dl>
+  </div>
+
+  <div class="panel hidden" id="panelDelegate">
+    <h2>2. Cabut delegasi</h2>
+    <p class="desc">Delegasi dicabut dengan authorization baru yang menunjuk alamat nol. Pilih cara bayar gasnya:</p>
+    <div class="step">
+      <div class="step-num">A</div>
+      <div class="step-body">
+        <div class="t">Dari wallet ini sendiri</div>
+        <p class="desc">Wallet kamu tanda tangan authorization + kirim transaksinya. Butuh sedikit ETH Base di wallet ini, dan wallet harus mendukung tanda tangan authorization 7702.</p>
+        <button class="btn-danger" id="btnRevokeSelf">Cabut delegasi dari wallet ini</button>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">B</div>
+      <div class="step-body">
+        <div class="t">Dibayari wallet rescue (sponsor)</div>
+        <p class="desc">Cocok kalau saldo wallet ini 0. Langkah 1: wallet ini tanda tangan authorization saja (gratis, tanpa gas). Langkah 2: ganti akun aktif di wallet kamu ke wallet rescue, lalu klik kirim — wallet rescue yang bayar gasnya.</p>
+        <div class="flex">
+          <button class="btn-ghost" id="btnSignAuth">Langkah 1 — Tanda tangan authorization</button>
+          <button class="btn-primary hidden" id="btnSendSponsor">Langkah 2 — Kirim sebagai sponsor</button>
+        </div>
+        <p class="note hidden" id="sponsorHint"></p>
+      </div>
+    </div>
+    <p class="note" id="delegateNote"></p>
+  </div>
+
+  <div class="panel hidden" id="panelAllowance">
+    <h2>3. Allowance token ERC-20</h2>
+    <p class="desc">Daftar dicari lewat Blockscout + scan log Approval, lalu setiap kandidat diverifikasi on-chain. Yang tampil hanya allowance yang benar-benar masih aktif.</p>
+    <div class="flex" style="margin-bottom:10px">
+      <button class="btn-ghost" id="btnScan">Scan allowance</button>
+      <button class="btn-danger hidden" id="btnRevokeAll">Revoke semua</button>
+      <span class="muted" id="scanStatus"></span>
+    </div>
+    <div id="allowWrap"><p class="muted">Belum discan.</p></div>
+  </div>
+
+  <div class="panel">
+    <h2>Log</h2>
+    <div id="log"></div>
+  </div>
+
+  <footer>
+    Khusus jaringan Base (chainId 8453) · Semua proses lokal di browser kamu, tidak ada data yang dikirim ke server mana pun selain RPC &amp; Blockscout Base ·
+    Versi Termux &amp; kode sumber: <a href="https://github.com/jemboods/revoke-base-all" target="_blank" rel="noopener">github.com/jemboods/revoke-base-all</a>
+  </footer>
+</div>
+
+<script>
+"use strict";
+const CHAIN_ID = 8453, CHAIN_HEX = "0x2105";
+const ZERO = "0x0000000000000000000000000000000000000000";
+const APPROVAL_TOPIC = "0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925";
+const MAX_UINT = (1n << 256n) - 1n;
+const READ_RPCS = ["https://base-rpc.publicnode.com", "https://mainnet.base.org", "https://base.rpc.blxrbdn.com"];
+const SCAN_RPCS = ["https://base.rpc.blxrbdn.com", "https://base-rpc.publicnode.com", "https://mainnet.base.org",
+  "https://base.meowrpc.com", "https://base.public.blockpi.network/v1/rpc/public", "https://gateway.tenderly.co/public/base",
+  "https://8453.rpc.thirdweb.com", "https://base.api.onfinality.io/public", "https://base-public.nodies.app",
+  "https://public.1rpc.io/base", "https://base.drpc.org", "https://base-mainnet.public.blastapi.io"];
+
+let account = null, delegate = null, allowances = [], signedAuth = null, signedForNonce = null;
+
+const $ = id => document.getElementById(id);
+function log(msg, cls){
+  const el = $("log");
+  const line = document.createElement("div");
+  if (cls) line.className = cls;
+  line.textContent = msg;
+  el.appendChild(line); el.scrollTop = el.scrollHeight;
+}
+function short(a){ return a ? a.slice(0,6) + "…" + a.slice(-4) : "—"; }
+function padAddr(a){ return a.toLowerCase().replace("0x","").padStart(64,"0"); }
+function fmtEth(wei){ return (Number(wei) / 1e18).toFixed(6).replace(/0+$/,"").replace(/\.$/,".0") + " ETH"; }
+
+async function rpcRead(method, params){
+  let lastErr;
+  for (const url of READ_RPCS){
+    try {
+      const r = await fetch(url, {method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({jsonrpc:"2.0", id:1, method, params})});
+      const j = await r.json();
+      if (j.error) throw new Error(j.error.message || "RPC error");
+      return j.result;
+    } catch(e){ lastErr = e; }
+  }
+  throw lastErr || new Error("Semua RPC gagal");
+}
+async function rpcScan(url, method, params){
+  const r = await fetch(url, {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({jsonrpc:"2.0", id:1, method, params})});
+  const j = await r.json();
+  if (j.error) throw new Error(j.error.message || "RPC error");
+  return j.result;
+}
+async function ethCall(to, data){
+  const out = await rpcRead("eth_call", [{to, data}, "latest"]);
+  return BigInt(out);
+}
+function selector(sig){
+  // keccak tidak ada di browser crypto API; selector umum di-hardcode di pemakaian.
+  return sig;
+}
+const SEL = {
+  allowance: "0xdd62ed3e",
+  approve: "0x095ea7b3",
+  symbol: "0x95d89b41",
+  decimals: "0x313ce567",
+};
+async function tokenSymbol(token){
+  try {
+    const out = await rpcRead("eth_call", [{to: token, data: SEL.symbol}, "latest"]);
+    const bytes = out.slice(2);
+    if (bytes.length >= 128){
+      const len = Number(BigInt("0x" + bytes.slice(64,128)));
+      const hex = bytes.slice(128, 128 + len*2);
+      return decodeURIComponent(hex.replace(/(..)/g, "%$1")) || "???";
+    }
+    return "???";
+  } catch(e){ return "???"; }
+}
+async function tokenDecimals(token){
+  try { return Number(await ethCall(token, SEL.decimals)); } catch(e){ return 18; }
+}
+function fmtAmount(v, dec){
+  if (v === MAX_UINT) return "UNLIMITED";
+  const base = 10n ** BigInt(dec);
+  const whole = v / base, frac = v % base;
+  if (frac === 0n) return whole.toString();
+  return whole.toString() + "." + frac.toString().padStart(dec,"0").replace(/0+$/,"");
+}
+
+function provider(){ return window.ethereum || null; }
+
+async function connect(){
+  const p = provider();
+  if (!p){ $("noWalletNote").classList.remove("hidden"); log("Wallet tidak terdeteksi di browser ini.", "err"); return; }
+  try {
+    const accs = await p.request({method:"eth_requestAccounts"});
+    account = accs[0];
+    const cid = await p.request({method:"eth_chainId"});
+    onAccount();
+    if (cid !== CHAIN_HEX){
+      $("netBadge").classList.add("warn");
+      $("netBadge").innerHTML = "jaringan: <b>bukan Base</b>";
+      $("btnSwitch").classList.remove("hidden");
+      log("Wallet konek tapi jaringan bukan Base. Klik tombol pindah jaringan.", "err");
+    } else {
+      $("netBadge").innerHTML = "jaringan: <b>Base (8453)</b>";
+    }
+    log("Wallet terkoneksi: " + account, "ok");
+    await refreshStatus();
+  } catch(e){ log("Gagal konek: " + (e.message || e), "err"); }
+}
+function onAccount(){
+  $("addrLabel").textContent = account || "";
+  if (window.ethereum){
+    window.ethereum.on && window.ethereum.on("accountsChanged", async accs => {
+      account = accs[0] || null;
+      log("Akun aktif berubah: " + (account || "—"), "inf");
+      onAccount();
+      checkSponsorStep();
+      if (account) await refreshStatus();
+    });
+    window.ethereum.on && window.ethereum.on("chainChanged", () => location.reload());
+  }
+}
+async function switchToBase(){
+  try {
+    await provider().request({method:"wallet_switchEthereumChain", params:[{chainId: CHAIN_HEX}]});
+  } catch(e){
+    if (e.code === 4902){
+      await provider().request({method:"wallet_addEthereumChain", params:[{
+        chainId: CHAIN_HEX, chainName: "Base",
+        nativeCurrency: {name:"Ether", symbol:"ETH", decimals:18},
+        rpcUrls: ["https://mainnet.base.org"], blockExplorerUrls: ["https://basescan.org"]}]});
+    } else log("Gagal pindah jaringan: " + (e.message || e), "err");
+  }
+}
+
+async function refreshStatus(){
+  if (!account) return;
+  $("statusCard").classList.remove("hidden");
+  $("kvAddr").textContent = account;
+  try {
+    const code = await rpcRead("eth_getCode", [account, "latest"]);
+    const bal = await rpcRead("eth_getBalance", [account, "latest"]);
+    $("kvBalance").textContent = fmtEth(BigInt(bal));
+    if (code && code.toLowerCase().startsWith("0xef0100") && code.length >= 48){
+      delegate = "0x" + code.slice(10, 50);
+      $("statusBig").textContent = "TERDELEGASI";
+      $("statusBig").className = "status-big bad";
+      $("kvDelegate").textContent = delegate;
+      $("panelDelegate").classList.remove("hidden");
+      log("Wallet TERDELEGASI ke " + delegate, "err");
+    } else {
+      delegate = null;
+      $("statusBig").textContent = "POLOS — BERSIH";
+      $("statusBig").className = "status-big good";
+      $("kvDelegate").textContent = "tidak ada (EOA biasa)";
+      $("panelDelegate").classList.add("hidden");
+      log("Wallet polos, tidak ada delegasi 7702.", "ok");
+    }
+    $("panelAllowance").classList.remove("hidden");
+  } catch(e){ log("Gagal cek status: " + (e.message || e), "err"); }
+}
+
+/* ---------------- Allowance discovery ---------------- */
+async function blockscoutCandidates(addr){
+  const out = new Set();
+  try {
+    const r = await fetch("https://base.blockscout.com/api/v2/addresses/" + addr + "/token-approvals",
+      {headers:{"Accept":"application/json"}});
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const j = await r.json();
+    for (const it of (j.items || [])){
+      const t = (it.token && (it.token.address_hash || it.token.address)) || it.token_address;
+      const s = (it.spender && (it.spender.address_hash || it.spender.address)) || it.spender_address;
+      if (t && s) out.add(t.toLowerCase() + "|" + s.toLowerCase());
+    }
+    log("Blockscout: " + out.size + " kandidat mentah.", "inf");
+  } catch(e){ log("Blockscout tidak bisa dihubungi (" + e.message + ") — lanjut scan log.", "err"); }
+  return out;
+}
+async function logscanCandidates(addr){
+  const ownerTopic = "0x" + padAddr(addr);
+  for (const url of SCAN_RPCS){
+    for (const chunk of [10000, 2000, 500]){
+      try {
+        const head = Number(await rpcScan(url, "eth_blockNumber", []));
+        const start = Math.max(0, head - 100000);
+        const out = new Set();
+        for (let cur = start; cur <= head; cur += chunk){
+          const end = Math.min(cur + chunk - 1, head);
+          const logs = await rpcScan(url, "eth_getLogs", [{fromBlock: "0x"+cur.toString(16), toBlock: "0x"+end.toString(16), topics: [APPROVAL_TOPIC, ownerTopic]}]);
+          for (const lg of (logs || [])){
+            if (lg.topics && lg.topics.length >= 3)
+              out.add(lg.address.toLowerCase() + "|" + ("0x" + lg.topics[2].slice(26)).toLowerCase());
+          }
+        }
+        log("Scan log berhasil lewat " + url + " (chunk " + chunk + "): " + out.size + " kandidat mentah.", "inf");
+        return out;
+      } catch(e){ /* coba chunk lebih kecil / RPC berikutnya */ }
+    }
+  }
+  log("Semua RPC menolak scan log lebar.", "err");
+  return new Set();
+}
+async function scanAllowances(){
+  if (!account) return;
+  $("btnScan").disabled = true;
+  $("scanStatus").textContent = "lagi scan…";
+  $("allowWrap").innerHTML = '<p class="muted">Mencari kandidat…</p>';
+  const cand = new Set([...await blockscoutCandidates(account), ...await logscanCandidates(account)]);
+  allowances = [];
+  for (const key of cand){
+    const [token, spender] = key.split("|");
+    try {
+      const v = await ethCall(token, SEL.allowance + padAddr(account) + padAddr(spender));
+      if (v > 0n){
+        allowances.push({token, spender, value: v, symbol: await tokenSymbol(token), decimals: await tokenDecimals(token)});
+      }
+    } catch(e){ /* token non-standar, lewati */ }
+  }
+  $("btnScan").disabled = false;
+  $("scanStatus").textContent = allowances.length + " allowance aktif ditemukan.";
+  $("btnRevokeAll").classList.toggle("hidden", allowances.length === 0);
+  renderAllowances();
+  log(allowances.length ? "Ditemukan " + allowances.length + " allowance aktif (sudah diverifikasi on-chain)." : "Tidak ada allowance aktif.", allowances.length ? "inf" : "ok");
+}
+function renderAllowances(){
+  if (!allowances.length){ $("allowWrap").innerHTML = '<p class="muted">Tidak ada allowance aktif. Aman.</p>'; return; }
+  let html = "<table><tr><th>Token</th><th>Spender</th><th>Allowance</th><th></th></tr>";
+  allowances.forEach((a, i) => {
+    html += "<tr><td><b>" + a.symbol + "</b><br><span class='mono muted'>" + short(a.token) + "</span></td>" +
+      "<td class='mono'>" + short(a.spender) + "</td>" +
+      "<td>" + (a.value === MAX_UINT ? "<b style='color:var(--red)'>UNLIMITED</b>" : fmtAmount(a.value, a.decimals)) + "</td>" +
+      "<td class='row-actions'><button class='btn-ghost btn-small' onclick='revokeOne(" + i + ")'>Revoke</button></td></tr>";
+  });
+  $("allowWrap").innerHTML = html + "</table>";
+}
+async function sendApprove(a){
+  const data = SEL.approve + padAddr(a.spender) + "0".repeat(64);
+  const txh = await provider().request({method:"eth_sendTransaction",
+    params:[{from: account, to: a.token, data, value: "0x0"}]});
+  log("approve 0 untuk " + a.symbol + " terkirim: " + txh, "inf");
+  return txh;
+}
+async function waitReceipt(txh){
+  for (let i = 0; i < 40; i++){
+    const rc = await rpcRead("eth_getTransactionReceipt", [txh]);
+    if (rc) return rc.status === "0x1";
+    await new Promise(r => setTimeout(r, 2000));
+  }
+  return false;
+}
+window.revokeOne = async function(i){
+  const a = allowances[i];
+  try {
+    const txh = await sendApprove(a);
+    const ok = await waitReceipt(txh);
+    const left = await ethCall(a.token, SEL.allowance + padAddr(account) + padAddr(a.spender));
+    if (ok && left === 0n){ log("OK — allowance " + a.symbol + " ke " + short(a.spender) + " sudah 0.", "ok"); allowances.splice(i,1); renderAllowances(); }
+    else log("Tx " + a.symbol + " selesai tapi allowance tersisa " + left.toString() + " — cek manual.", "err");
+  } catch(e){ log("Revoke " + a.symbol + " gagal: " + (e.message || e), "err"); }
+};
+async function revokeAll(){
+  while (allowances.length){
+    await window.revokeOne(0);
+  }
+  log("Revoke semua selesai.", "ok");
+  await refreshStatus();
+}
+
+/* ---------------- Delegasi 7702 ---------------- */
+async function signAuthorization(nonce){
+  const p = provider();
+  const arg = {chainId: CHAIN_HEX, address: ZERO, nonce: "0x" + nonce.toString(16)};
+  let res;
+  try { res = await p.request({method: "wallet_signAuthorization", params: [arg]}); }
+  catch(e1){
+    try { res = await p.request({method: "wallet_signAuthorization", params: arg}); }
+    catch(e2){ throw new Error("Wallet ini tidak mendukung wallet_signAuthorization (" + (e1.message || e1) + "). Coba wallet lain (Rabby / MetaMask terbaru), fitur revoke bawaan wallet, atau versi Termux."); }
+  }
+  const a = Array.isArray(res) ? res[0] : res;
+  return { chainId: a.chainId || CHAIN_HEX, address: a.address || ZERO, nonce: a.nonce,
+           yParity: a.yParity, r: a.r, s: a.s };
+}
+async function sendType4(from, auth){
+  return provider().request({method: "eth_sendTransaction", params: [{
+    from, to: account, value: "0x0", type: "0x4", authorizationList: [auth]
+  }]});
+}
+async function revokeSelf(){
+  try {
+    const nonce = Number(await rpcRead("eth_getTransactionCount", [account, "latest"]));
+    // Self-sponsored: nonce authorization = nonce akun + 1 (nonce tx yang akan jalan)
+    const auth = await signAuthorization(nonce + 1);
+    log("Authorization ditandatangani. Mengirim transaksi tipe-4…", "inf");
+    const txh = await sendType4(account, auth);
+    log("Tx terkirim: " + txh, "inf");
+    if (await waitReceipt(txh)){ log("Transaksi sukses. Mengecek ulang…", "ok"); }
+    await refreshStatus();
+    if (!delegate) log("Delegasi berhasil dicabut. Wallet polos lagi.", "ok");
+  } catch(e){ log("Cabut delegasi gagal: " + (e.message || e), "err"); }
+}
+async function sponsorStep1(){
+  try {
+    const nonce = Number(await rpcRead("eth_getTransactionCount", [account, "latest"]));
+    signedAuth = await signAuthorization(nonce);
+    signedForNonce = nonce;
+    $("btnSendSponsor").classList.remove("hidden");
+    $("sponsorHint").classList.remove("hidden");
+    $("sponsorHint").innerHTML = "Authorization tersimpan untuk wallet <b>" + short(account) + "</b> (nonce " + nonce + "). Sekarang <b>ganti akun aktif di wallet kamu ke wallet rescue</b> — tombol langkah 2 akan mengirim transaksinya dari akun itu. Jangan lakukan transaksi apa pun dari wallet ini dulu (nonce-nya akan berubah dan authorization jadi tidak valid).";
+    log("Langkah 1 selesai: authorization ditandatangani (nonce " + nonce + "). Ganti akun ke wallet rescue untuk langkah 2.", "ok");
+  } catch(e){ log("Langkah 1 gagal: " + (e.message || e), "err"); }
+}
+function checkSponsorStep(){
+  if (signedAuth && account && delegate === null) { /* status berubah */ }
+}
+async function sponsorStep2(){
+  try {
+    if (!signedAuth || !window.__ownerAddr) return;
+    if (account && account.toLowerCase() === window.__ownerAddr.toLowerCase()){
+      log("Akun aktif masih wallet pemilik yang sama. Ganti dulu ke wallet rescue di aplikasi wallet kamu.", "err");
+      return;
+    }
+    const txh = await provider().request({method: "eth_sendTransaction", params: [{
+      from: account, to: window.__ownerAddr, value: "0x0", type: "0x4", authorizationList: [signedAuth]
+    }]});
+    log("Tx sponsor terkirim: " + txh, "inf");
+    const ok = await waitReceipt(txh);
+    const code = await rpcRead("eth_getCode", [window.__ownerAddr, "latest"]);
+    if (ok && (!code || code === "0x")) log("Delegasi wallet " + short(window.__ownerAddr) + " berhasil dicabut, dibayari sponsor.", "ok");
+    else log("Tx selesai tapi kode belum bersih — cek manual di explorer.", "err");
+    signedAuth = null;
+    $("btnSendSponsor").classList.add("hidden");
+  } catch(e){ log("Langkah 2 gagal: " + (e.message || e), "err"); }
+}
+
+/* ---------------- Init ---------------- */
+$("btnConnect").onclick = connect;
+$("btnSwitch").onclick = switchToBase;
+$("btnScan").onclick = scanAllowances;
+$("btnRevokeAll").onclick = revokeAll;
+$("btnRevokeSelf").onclick = revokeSelf;
+$("btnSignAuth").onclick = async () => { window.__ownerAddr = account; await sponsorStep1(); };
+$("btnSendSponsor").onclick = sponsorStep2;
+if (!provider()) $("noWalletNote").classList.remove("hidden");
+log("Siap. Konek wallet untuk mulai.", "inf");
+</script>
+</body>
+</html>
